@@ -99,22 +99,34 @@ jobs:
           echo "org.gradle.configuration-cache.problems=warn" >> gradle.properties
           cat gradle.properties
 
-      - name: Generate temporary keystore
+      - name: Configure release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.NOVAGRAMX_KEYSTORE_B64 }}
+          SECRET_KEYSTORE_PASS: ${{ secrets.NOVAGRAMX_KEYSTORE_PASS }}
+          SECRET_ALIAS_NAME: ${{ secrets.NOVAGRAMX_ALIAS_NAME }}
+          SECRET_ALIAS_PASS: ${{ secrets.NOVAGRAMX_ALIAS_PASS }}
         run: |
           rm -f TMessagesProj/release.keystore
-          keytool -genkeypair -v \
-            -storetype PKCS12 \
-            -keystore TMessagesProj/release.keystore \
-            -alias novagramx \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass novagramx123 \
-            -keypass novagramx123 \
-            -dname "CN=NovagramX, OU=Dev, O=NovagramX, L=Unknown, ST=Unknown, C=US"
-          echo "KEYSTORE_PASS=novagramx123" >> $GITHUB_ENV
-          echo "ALIAS_NAME=novagramx" >> $GITHUB_ENV
-          echo "ALIAS_PASS=novagramx123" >> $GITHUB_ENV
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > TMessagesProj/release.keystore
+            echo "KEYSTORE_PASS=$SECRET_KEYSTORE_PASS" >> $GITHUB_ENV
+            echo "ALIAS_NAME=$SECRET_ALIAS_NAME" >> $GITHUB_ENV
+            echo "ALIAS_PASS=$SECRET_ALIAS_PASS" >> $GITHUB_ENV
+          else
+            keytool -genkeypair -v \
+              -storetype PKCS12 \
+              -keystore TMessagesProj/release.keystore \
+              -alias novagramx \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass novagramx123 \
+              -keypass novagramx123 \
+              -dname "CN=NovagramX, OU=Dev, O=NovagramX, L=Unknown, ST=Unknown, C=US"
+            echo "KEYSTORE_PASS=novagramx123" >> $GITHUB_ENV
+            echo "ALIAS_NAME=novagramx" >> $GITHUB_ENV
+            echo "ALIAS_PASS=novagramx123" >> $GITHUB_ENV
+          fi
 
       - name: Staging Build
         id: staging_build_step

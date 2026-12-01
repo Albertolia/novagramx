@@ -84,114 +84,19 @@ public class UpdateHelper extends BaseRemoteHelper {
     }
 
     private Update getShouldUpdateVersion(List<JSONObject> responses) {
-        int currentVersion = BuildConfig.VERSION_CODE;
-        long buildTimestamp = BuildConfig.BUILD_TIMESTAMP;
-        Update ref = null;
-        for (var string : responses) {
-            try {
-                int remoteVersion = string.getInt("version_code");
-                long remoteBuildTimestamp = string.optLong("build_timestamp", 0L);
-                boolean shouldUpdate = false;
-                if (remoteVersion > currentVersion) {
-                    shouldUpdate = true;
-                } else if (remoteVersion == currentVersion && remoteBuildTimestamp > buildTimestamp) {
-                    shouldUpdate = true;
-                }
-                if (shouldUpdate || updateAlways) {
-                    if (updateAlways) {
-                        updateAlways = false;
-                    }
-                    ref = new Update(
-                            string.getBoolean("can_not_skip"),
-                            string.getString("version"),
-                            remoteVersion,
-                            string.getInt("sticker"),
-                            string.getInt("message"),
-                            jsonToMap(string.getJSONObject("document")),
-                            string.getString("url")
-                    );
-                    break;
-                }
-            } catch (JSONException ignored) {
-            }
-        }
-        return ref;
+        return null;
     }
 
     private void getNewVersionMessagesCallback(Delegate delegate, Update json, HashMap<String, Integer> ids, TLObject response) {
-        var update = new TLRPC.TL_help_appUpdate();
-        update.version = json.version;
-        update.can_not_skip = json.canNotSkip;
-        if (json.url != null) {
-            update.url = json.url;
-            update.flags |= 4;
-        }
-        if (NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UPDATE_OFF && !update.can_not_skip) {
+        if (delegate != null) {
             delegate.onTLResponse(null, null);
-            return;
         }
-        if (response != null) {
-            var res = (TLRPC.messages_Messages) response;
-            getMessagesController().removeDeletedMessagesFromArray(CHANNEL_METADATA_ID, res.messages);
-            var messages = new HashMap<Integer, TLRPC.Message>();
-            for (var message : res.messages) {
-                messages.put(message.id, message);
-            }
-            if (ids.containsKey("sticker")) {
-                var sticker = messages.get(ids.get("sticker"));
-                if (sticker != null && sticker.media != null) {
-                    update.sticker = sticker.media.document;
-                    update.flags |= 8;
-                }
-            }
-            if (ids.containsKey("message")) {
-                var message = messages.get(ids.get("message"));
-                if (message != null) {
-                    update.text = message.message;
-                    update.entities = message.entities;
-                }
-            }
-            if (ids.containsKey("document")) {
-                var file = messages.get(ids.get("document"));
-                if (file != null && file.media != null) {
-                    update.document = file.media.document;
-                    update.flags |= 2;
-                }
-            }
-        }
-        delegate.onTLResponse(update, null);
     }
 
     @Override
     protected void onLoadSuccess(ArrayList<JSONObject> responses, Delegate delegate) {
-        var update = getShouldUpdateVersion(responses);
-        if (update == null) {
+        if (delegate != null) {
             delegate.onTLResponse(null, null);
-            return;
-        }
-        var ids = new HashMap<String, Integer>();
-        if (update.sticker != null) {
-            ids.put("sticker", update.sticker);
-        }
-        if (update.message != null) {
-            ids.put("message", update.message);
-        }
-        if (update.document != null) {
-            ids.put("document", getPreferredAbiFile(update.document));
-        }
-        if (ids.isEmpty()) {
-            getNewVersionMessagesCallback(delegate, update, null, null);
-        } else {
-            var req = new TLRPC.TL_channels_getMessages();
-            req.channel = getMessagesController().getInputChannel(CHANNEL_METADATA_ID);
-            req.id = new ArrayList<>(ids.values());
-            getConnectionsManager().sendRequest(req, (response1, error1) -> {
-                if (error1 == null) {
-                    getNewVersionMessagesCallback(delegate, update, ids, response1);
-                } else {
-                    delegate.onTLResponse(null, error1.text);
-                }
-            });
         }
     }
 
@@ -200,8 +105,10 @@ public class UpdateHelper extends BaseRemoteHelper {
     }
 
     public void checkNewVersionAvailable(Delegate delegate, boolean updateAlways) {
-        this.updateAlways = updateAlways;
-        load(delegate);
+        this.updateAlways = false;
+        if (delegate != null) {
+            delegate.onTLResponse(null, null);
+        }
     }
 
     private static final class InstanceHolder {
